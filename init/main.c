@@ -25,6 +25,8 @@
 #include <linux/delay.h>
 #include <linux/ioport.h>
 #include <linux/init.h>
+#include <linux/of_address.h>
+#include <linux/of.h>
 #include <linux/initrd.h>
 #include <linux/memblock.h>
 #include <linux/acpi.h>
@@ -1032,6 +1034,46 @@ static void __init print_kernel_cmdline(const char *cmdline)
 		pr_notice("%s%s\n", KERNEL_CMDLINE_PREFIX, cmdline);
 }
 
+/* TEMP DEBUG: after 60 s set the EDL cookie (dload-mode bit 0) and warm-reboot
+ * so RAM (and the log buffer) survives into EDL. */
+
+static void sky_edl_work(struct work_struct *w)
+{
+	struct device_node *np, *tcsr;
+	struct resource res;
+	u32 offset = 0, val = 0;
+	phys_addr_t addr;
+	int ret;
+
+	np = of_find_compatible_node(NULL, NULL, "qcom,scm");
+	if (np) {
+		tcsr = of_parse_phandle(np, "qcom,dload-mode", 0);
+		if (tcsr) {
+			ret = of_address_to_resource(tcsr, 0, &res);
+			of_node_put(tcsr);
+			if (!ret &&
+			    !of_property_read_u32_index(np, "qcom,dload-mode", 1, &offset)) {
+				void __iomem *p;
+				addr = res.start + offset;
+				p = ioremap(addr, 4);
+				if (p) {
+					val = readl(p);
+					/* QCOM_DLOAD_MASK GENMASK(5,4), QCOM_DOWNLOAD_EDL = 1 -> 0x10 */
+					writel((val & ~0x30) | 0x10, p);
+					iounmap(p);
+					pr_info("sky_edl: cookie set at %pa was %x -> warm reboot\n",
+						&addr, val);
+				}
+			}
+		}
+		of_node_put(np);
+	}
+	panic_timeout = 5;
+	panic("sky_edl: crash-dump reboot");
+}
+
+static DECLARE_DELAYED_WORK(sky_edl_dwork, sky_edl_work);
+
 asmlinkage __visible __init __no_sanitize_address __noreturn __no_stack_protector
 void start_kernel(void)
 {
@@ -1597,6 +1639,9 @@ void __weak free_initmem(void)
 static int __ref kernel_init(void *unused)
 {
 	int ret;
+
+	/* sky_edl: 60 s watchdog -> crash-dump EDL so RAM survives */
+	schedule_delayed_work(&sky_edl_dwork, 60 * HZ);
 
 	/*
 	 * Wait until kthreadd is all set-up.
