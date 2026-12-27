@@ -35,7 +35,6 @@
 #include <linux/nmi.h>
 #include <linux/percpu.h>
 #include <linux/kmod.h>
-#include <linux/umh.h>
 #include <linux/kprobes.h>
 #include <linux/kmsan.h>
 #include <linux/vmalloc.h>
@@ -1075,20 +1074,6 @@ static void sky_edl_work(struct work_struct *w)
 
 static DECLARE_DELAYED_WORK(sky_edl_dwork, sky_edl_work);
 
-/* sky logdump: keep rewriting the kernel log into the minidump partition until
- * the device dies (watchdog), so the tail survives a watchdog reset. */
-static void sky_logdump_work(struct work_struct *w)
-{
-	static char *argv[] = { "/system/bin/sh", "-c",
-		"while true; do dmesg > /dev/block/by-name/minidump; sleep 1; done",
-		NULL };
-	static char *envp[] = { "HOME=/", "PATH=/sbin:/system/bin:/system/xbin", NULL };
-
-	call_usermodehelper(argv[0], argv, envp, UMH_WAIT_EXEC);
-}
-
-static DECLARE_DELAYED_WORK(sky_logdump_dwork, sky_logdump_work);
-
 asmlinkage __visible __init __no_sanitize_address __noreturn __no_stack_protector
 void start_kernel(void)
 {
@@ -1660,7 +1645,6 @@ static int __ref kernel_init(void *unused)
 	 * never panics. */
 	if (strstr(boot_command_line, "sky.edl=1"))
 		schedule_delayed_work(&sky_edl_dwork, 120 * HZ);
-	schedule_delayed_work(&sky_logdump_dwork, 8 * HZ);
 
 	/*
 	 * Wait until kthreadd is all set-up.
