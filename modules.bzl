@@ -44,6 +44,8 @@ _COMMON_GKI_MODULES_LIST = [
     "drivers/pps/pps_core.ko",
     "drivers/ptp/ptp.ko",
     "drivers/usb/class/cdc-acm.ko",
+    "drivers/usb/gadget/function/usb_f_obex.ko",
+    "drivers/usb/gadget/legacy/g_serial.ko",
     "drivers/usb/host/xhci-pci-renesas.ko",
     "drivers/usb/mon/usbmon.ko",
     "drivers/usb/serial/ftdi_sio.ko",
