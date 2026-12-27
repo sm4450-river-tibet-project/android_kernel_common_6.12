@@ -1640,9 +1640,11 @@ static int __ref kernel_init(void *unused)
 {
 	int ret;
 
-	/* sky_edl: 60 s watchdog -> crash-dump EDL so RAM survives */
-	/* sky_edl: 2 min watchdog -> crash-dump EDL so RAM survives */
-	schedule_delayed_work(&sky_edl_dwork, 120 * HZ);
+	/* sky_edl: 2 min watchdog -> crash-dump EDL so RAM survives.
+	 * Armed only when sky.edl=1 is on the command line, so a normal boot
+	 * never panics. */
+	if (strstr(boot_command_line, "sky.edl=1"))
+		schedule_delayed_work(&sky_edl_dwork, 120 * HZ);
 
 	/*
 	 * Wait until kthreadd is all set-up.
