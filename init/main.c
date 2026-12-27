@@ -1641,8 +1641,8 @@ static int __ref kernel_init(void *unused)
 	int ret;
 
 	/* sky_edl: 60 s watchdog -> crash-dump EDL so RAM survives */
-	/* sky_edl timer disabled again (diagnostics done) */
-	/* schedule_delayed_work(&sky_edl_dwork, 60 * HZ); */
+	/* sky_edl: 2 min watchdog -> crash-dump EDL so RAM survives */
+	schedule_delayed_work(&sky_edl_dwork, 120 * HZ);
 
 	/*
 	 * Wait until kthreadd is all set-up.
